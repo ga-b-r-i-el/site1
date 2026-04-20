@@ -1,0 +1,317 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); background: var(--color-background-primary); color: var(--color-text-primary); }
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+.header { padding: 2rem 2.5rem 1.5rem; border-bottom: 0.5px solid var(--color-border-tertiary); }
+.header h1 { font-size: 18px; font-weight: 500; letter-spacing: -0.02em; }
+.header p { font-size: 13px; color: var(--color-text-secondary); margin-top: 4px; line-height: 1.5; }
+.main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.panel { padding: 2rem 2.5rem; display: flex; flex-direction: column; gap: 1rem; }
+.panel-left { border-right: 0.5px solid var(--color-border-tertiary); }
+.panel-label { font-size: 11px; font-weight: 500; color: var(--color-text-tertiary); letter-spacing: 0.08em; text-transform: uppercase; }
+.drop-zone { flex: 1; min-height: 300px; border: 0.5px dashed var(--color-border-secondary); border-radius: var(--border-radius-lg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; cursor: pointer; transition: background 0.15s; position: relative; }
+.drop-zone:hover, .drop-zone.drag-over { background: var(--color-background-secondary); border-style: solid; }
+.drop-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.drop-icon { width: 36px; height: 36px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); display: flex; align-items: center; justify-content: center; }
+.drop-icon svg { width: 18px; height: 18px; stroke: var(--color-text-secondary); fill: none; stroke-width: 1.5; }
+.drop-text { font-size: 13px; color: var(--color-text-secondary); text-align: center; line-height: 1.6; }
+.drop-text strong { color: var(--color-text-primary); font-weight: 500; display: block; }
+.file-list { display: flex; flex-direction: column; gap: 6px; }
+.file-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--color-background-secondary); border-radius: var(--border-radius-md); font-size: 12px; }
+.file-badge { padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 500; }
+.badge-pdf { background: #FAECE7; color: #993C1D; }
+.badge-docx { background: #E6F1FB; color: #185FA5; }
+.badge-img { background: #EAF3DE; color: #3B6D11; }
+.badge-txt { background: #F1EFE8; color: #5F5E5A; }
+.file-name { flex: 1; color: var(--color-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-size { color: var(--color-text-tertiary); font-size: 11px; }
+.remove-btn { width: 16px; height: 16px; border: none; background: none; cursor: pointer; color: var(--color-text-tertiary); font-size: 14px; line-height: 1; padding: 0; }
+.remove-btn:hover { color: var(--color-text-primary); }
+.actions { display: flex; gap: 8px; }
+.btn-primary { flex: 1; padding: 10px 16px; background: var(--color-text-primary); color: var(--color-background-primary); border: none; border-radius: var(--border-radius-md); font-size: 13px; font-weight: 500; cursor: pointer; transition: opacity 0.15s; }
+.btn-primary:hover { opacity: 0.85; }
+.btn-primary:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-secondary { padding: 10px 16px; background: none; color: var(--color-text-secondary); border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); font-size: 13px; cursor: pointer; }
+.btn-secondary:hover { background: var(--color-background-secondary); }
+.output-zone { flex: 1; min-height: 300px; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); overflow: hidden; display: flex; flex-direction: column; }
+.output-toolbar { padding: 8px 12px; border-bottom: 0.5px solid var(--color-border-tertiary); display: flex; align-items: center; gap: 8px; background: var(--color-background-secondary); }
+.output-toolbar span { font-size: 11px; color: var(--color-text-tertiary); flex: 1; }
+.copy-btn { padding: 4px 10px; border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); border-radius: var(--border-radius-md); font-size: 11px; cursor: pointer; color: var(--color-text-secondary); }
+.copy-btn:hover { background: var(--color-background-secondary); }
+.output-content { flex: 1; padding: 1rem; font-family: var(--font-mono); font-size: 11px; line-height: 1.7; color: var(--color-text-secondary); overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+.output-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 8px; color: var(--color-text-tertiary); font-size: 12px; font-family: var(--font-sans); }
+.progress-bar-wrap { height: 2px; background: var(--color-border-tertiary); border-radius: 1px; overflow: hidden; }
+.progress-bar { height: 100%; background: var(--color-text-primary); border-radius: 1px; transition: width 0.3s; }
+.status-line { font-size: 11px; color: var(--color-text-tertiary); min-height: 16px; }
+.token-count { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; background: var(--color-background-secondary); border-radius: var(--border-radius-md); font-size: 11px; color: var(--color-text-secondary); }
+</style>
+
+<h2 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;">Outil de conversion de documents en texte lisible par IA</h2>
+
+<div class="app">
+  <div class="header">
+    <h1>Document → IA</h1>
+    <p>Convertissez vos fichiers en texte structuré, exploitable par n'importe quel modèle de langage en version gratuite.</p>
+  </div>
+  <div class="main">
+    <div class="panel panel-left">
+      <div class="panel-label">Documents sources</div>
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" multiple accept=".pdf,.docx,.doc,.txt,.jpg,.jpeg,.png,.xlsx,.csv" />
+        <div class="drop-icon">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <div class="drop-text"><strong>Déposer les fichiers ici</strong>PDF, DOCX, JPEG, PNG, TXT, XLSX, CSV</div>
+      </div>
+      <div class="file-list" id="fileList"></div>
+      <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar" style="width:0%"></div></div>
+      <div class="status-line" id="statusLine"></div>
+      <div class="actions">
+        <button class="btn-primary" id="convertBtn" disabled onclick="convertFiles()">Convertir</button>
+        <button class="btn-secondary" onclick="clearAll()">Vider</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-label" style="display:flex;align-items:center;gap:8px;">
+        Texte extrait
+        <span class="token-count" id="tokenCount" style="display:none">0 tokens est.</span>
+      </div>
+      <div class="output-zone">
+        <div class="output-toolbar">
+          <span id="outputMeta">En attente de conversion</span>
+          <button class="copy-btn" onclick="copyOutput()">Copier</button>
+          <button class="copy-btn" onclick="downloadOutput()">Télécharger .txt</button>
+        </div>
+        <div class="output-content" id="outputContent">
+          <div class="output-placeholder">Le résultat apparaîtra ici.<br>Collez-le ensuite dans ChatGPT, Claude ou Gemini.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const files = [];
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const fileList = document.getElementById('fileList');
+const convertBtn = document.getElementById('convertBtn');
+const outputContent = document.getElementById('outputContent');
+const statusLine = document.getElementById('statusLine');
+const progressBar = document.getElementById('progressBar');
+const outputMeta = document.getElementById('outputMeta');
+const tokenCount = document.getElementById('tokenCount');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); addFiles(e.dataTransfer.files); });
+fileInput.addEventListener('change', () => addFiles(fileInput.files));
+
+function addFiles(newFiles) {
+  for (const f of newFiles) {
+    if (!files.find(x => x.name === f.name && x.size === f.size)) files.push(f);
+  }
+  renderFileList();
+  convertBtn.disabled = files.length === 0;
+}
+
+function getBadgeClass(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  if (ext === 'pdf') return 'badge-pdf';
+  if (['docx','doc'].includes(ext)) return 'badge-docx';
+  if (['jpg','jpeg','png'].includes(ext)) return 'badge-img';
+  return 'badge-txt';
+}
+
+function getBadgeLabel(name) {
+  return name.split('.').pop().toUpperCase();
+}
+
+function formatSize(n) {
+  if (n < 1024) return n + ' o';
+  if (n < 1048576) return Math.round(n/1024) + ' Ko';
+  return (n/1048576).toFixed(1) + ' Mo';
+}
+
+function renderFileList() {
+  fileList.innerHTML = files.map((f, i) => `
+    <div class="file-item">
+      <span class="file-badge ${getBadgeClass(f.name)}">${getBadgeLabel(f.name)}</span>
+      <span class="file-name">${f.name}</span>
+      <span class="file-size">${formatSize(f.size)}</span>
+      <button class="remove-btn" onclick="removeFile(${i})">×</button>
+    </div>`).join('');
+}
+
+function removeFile(i) {
+  files.splice(i, 1);
+  renderFileList();
+  convertBtn.disabled = files.length === 0;
+}
+
+function clearAll() {
+  files.length = 0;
+  renderFileList();
+  convertBtn.disabled = true;
+  outputContent.innerHTML = '<div class="output-placeholder">Le résultat apparaîtra ici.<br>Collez-le ensuite dans ChatGPT, Claude ou Gemini.</div>';
+  tokenCount.style.display = 'none';
+  outputMeta.textContent = 'En attente de conversion';
+  progressBar.style.width = '0%';
+  statusLine.textContent = '';
+}
+
+async function readFileAsText(file) {
+  return new Promise((res) => {
+    const r = new FileReader();
+    r.onload = e => res(e.target.result);
+    r.readAsText(file, 'UTF-8');
+  });
+}
+
+async function readFileAsDataURL(file) {
+  return new Promise((res) => {
+    const r = new FileReader();
+    r.onload = e => res(e.target.result);
+    r.readAsDataURL(file);
+  });
+}
+
+async function convertFiles() {
+  convertBtn.disabled = true;
+  let result = '';
+  const total = files.length;
+
+  for (let i = 0; i < total; i++) {
+    const f = files[i];
+    const ext = f.name.split('.').pop().toLowerCase();
+    statusLine.textContent = `Traitement : ${f.name}`;
+    progressBar.style.width = Math.round((i / total) * 100) + '%';
+
+    let extracted = '';
+
+    if (['txt', 'md', 'csv'].includes(ext)) {
+      extracted = await readFileAsText(f);
+    } else if (ext === 'pdf') {
+      extracted = await extractPDF(f);
+    } else if (['jpg', 'jpeg', 'png'].includes(ext)) {
+      extracted = await extractImage(f);
+    } else if (['docx', 'doc'].includes(ext)) {
+      extracted = await extractDOCX(f);
+    } else if (['xlsx'].includes(ext)) {
+      extracted = await extractXLSX(f);
+    } else {
+      extracted = '[Format non pris en charge nativement — inclure via le script Python]';
+    }
+
+    result += `\n${'='.repeat(60)}\nSOURCE : ${f.name}\nTYPE   : ${ext.toUpperCase()} | TAILLE : ${formatSize(f.size)}\n${'='.repeat(60)}\n\n${extracted.trim()}\n`;
+  }
+
+  progressBar.style.width = '100%';
+  statusLine.textContent = `${total} document(s) traité(s)`;
+
+  const preamble = `DOCUMENT DE CONTEXTE — GÉNÉRÉ PAR PIPELINE D'EXTRACTION\nDate : ${new Date().toLocaleString('fr-FR')}\nNombre de sources : ${total}\nInstructions : Ce document contient l'intégralité du contenu extrait des fichiers sources. Analysez-le en tenant compte de la structure de chaque section.\n\n`;
+
+  const fullText = preamble + result;
+  const estTokens = Math.round(fullText.length / 4);
+
+  outputContent.textContent = fullText;
+  outputMeta.textContent = `${total} source(s) — ${fullText.length.toLocaleString('fr-FR')} caractères`;
+  tokenCount.textContent = `≈ ${estTokens.toLocaleString('fr-FR')} tokens`;
+  tokenCount.style.display = 'inline-flex';
+  convertBtn.disabled = false;
+}
+
+async function extractPDF(file) {
+  try {
+    const pdfjsLib = await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    window.pdfjsLib = window['pdfjsLib'] || window['pdfjs-dist/build/pdf'];
+    if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+    const lib = window.pdfjsLib;
+    if (!lib) return '[PDF.js non disponible — utilisez le script Python]';
+    const ab = await file.arrayBuffer();
+    const pdf = await lib.getDocument({ data: ab }).promise;
+    let text = '';
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const content = await page.getTextContent();
+      const pageText = content.items.map(i => i.str).join(' ');
+      text += `[Page ${p}]\n${pageText}\n\n`;
+    }
+    return text || '[Aucun texte extractible — PDF scanné. Utilisez le script Python avec OCR.]';
+  } catch(e) {
+    return `[Erreur extraction PDF : ${e.message}. Utilisez le script Python.]`;
+  }
+}
+
+async function extractImage(file) {
+  return `[Image : ${file.name}]\n[Pour extraire le texte d'une image, utilisez le script Python avec pytesseract]\n[Dimensions et contenu visuel non extractibles dans le navigateur sans serveur]`;
+}
+
+async function extractDOCX(file) {
+  try {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js');
+    if (!window.mammoth) return '[mammoth.js non disponible]';
+    const ab = await file.arrayBuffer();
+    const result = await window.mammoth.extractRawText({ arrayBuffer: ab });
+    return result.value || '[Aucun texte extrait du DOCX]';
+  } catch(e) {
+    return `[Erreur DOCX : ${e.message}]`;
+  }
+}
+
+async function extractXLSX(file) {
+  try {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+    if (!window.XLSX) return '[SheetJS non disponible]';
+    const ab = await file.arrayBuffer();
+    const wb = window.XLSX.read(ab, { type: 'array' });
+    let text = '';
+    for (const name of wb.SheetNames) {
+      text += `[Feuille : ${name}]\n`;
+      const ws = wb.Sheets[name];
+      text += window.XLSX.utils.sheet_to_csv(ws) + '\n\n';
+    }
+    return text;
+  } catch(e) {
+    return `[Erreur XLSX : ${e.message}]`;
+  }
+}
+
+const loadedScripts = {};
+function loadScript(src) {
+  if (loadedScripts[src]) return loadedScripts[src];
+  loadedScripts[src] = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = res;
+    s.onerror = rej;
+    document.head.appendChild(s);
+  });
+  return loadedScripts[src];
+}
+
+function copyOutput() {
+  const text = outputContent.textContent;
+  if (!text || text.includes('apparaîtra ici')) return;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = event.target;
+    btn.textContent = 'Copié';
+    setTimeout(() => btn.textContent = 'Copier', 1500);
+  });
+}
+
+function downloadOutput() {
+  const text = outputContent.textContent;
+  if (!text || text.includes('apparaîtra ici')) return;
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'contexte_ia_' + new Date().toISOString().slice(0,10) + '.txt';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
